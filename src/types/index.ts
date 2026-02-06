@@ -1,6 +1,12 @@
 /** Hand identifier for left/right keyboard split */
 export type Hand = 'left' | 'right';
 
+/** Training mode for practicing specific hands */
+export type TrainingMode = 'left' | 'right' | 'both';
+
+/** Subdivision type for rhythm grid resolution */
+export type Subdivision = 'quarter' | 'eighth' | 'sixteenth' | 'triplet' | 'swing';
+
 /** A single step in the sequencer pattern */
 export interface Step {
   active: boolean;
@@ -15,6 +21,7 @@ export interface RhythmState {
   bpm: number;
   bars: number;
   beatsPerBar: number;
+  subdivision: Subdivision;
 }
 
 /** Rhythm timing configuration (without patterns) */

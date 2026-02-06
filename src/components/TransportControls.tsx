@@ -1,12 +1,14 @@
 import { memo } from 'react';
 import { Play, Square } from 'lucide-react';
+import type { Subdivision } from '../types';
 import {
   BPM_MIN,
   BPM_MAX,
   BARS_MIN,
   BARS_MAX,
   BEATS_MIN,
-  BEATS_MAX
+  BEATS_MAX,
+  SUBDIVISION_LABELS
 } from '../utils/constants';
 
 interface TransportControlsProps {
@@ -18,6 +20,8 @@ interface TransportControlsProps {
   onBarsChange: (bars: number) => void;
   beatsPerBar: number;
   onBeatsChange: (beats: number) => void;
+  subdivision: Subdivision;
+  onSubdivisionChange: (subdivision: Subdivision) => void;
 }
 
 /**
@@ -31,7 +35,9 @@ const TransportControls: React.FC<TransportControlsProps> = ({
   bars,
   onBarsChange,
   beatsPerBar,
-  onBeatsChange
+  onBeatsChange,
+  subdivision,
+  onSubdivisionChange
 }) => {
   return (
     <div className="bg-slate-800/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-700 shadow-2xl col-span-1 md:col-span-2 flex flex-col items-center gap-6">
@@ -71,7 +77,7 @@ const TransportControls: React.FC<TransportControlsProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-8 w-full pt-6 border-t border-slate-700/50">
+      <div className="grid grid-cols-3 gap-6 w-full pt-6 border-t border-slate-700/50">
         <div className="space-y-3">
           <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-500">
             <span>Bars</span>
@@ -99,6 +105,22 @@ const TransportControls: React.FC<TransportControlsProps> = ({
             onChange={(e) => onBeatsChange(parseInt(e.target.value))}
             className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
           />
+        </div>
+        <div className="space-y-3">
+          <div className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+            Subdivision
+          </div>
+          <select
+            value={subdivision}
+            onChange={(e) => onSubdivisionChange(e.target.value as Subdivision)}
+            className="w-full h-7 bg-slate-700 text-slate-200 rounded-lg text-xs px-2 cursor-pointer border border-slate-600 focus:outline-none focus:border-emerald-500"
+          >
+            {Object.entries(SUBDIVISION_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
     </div>

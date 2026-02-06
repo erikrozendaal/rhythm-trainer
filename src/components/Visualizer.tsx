@@ -1,6 +1,6 @@
 import { useEffect, useRef, memo } from 'react';
 import * as Tone from 'tone';
-import type { UserHit } from '../types';
+import type { UserHit, TrainingMode } from '../types';
 import {
   PIXELS_PER_SECOND,
   PLAYHEAD_X,
@@ -16,8 +16,10 @@ interface VisualizerProps {
   leftHand: boolean[];
   rightHand: boolean[];
   totalSteps: number;
+  stepsPerBeat: number;
   bpm: number;
   userHits: UserHit[];
+  trainingMode: TrainingMode;
 }
 
 interface DrawParams {
@@ -87,10 +89,12 @@ const drawTargetNotes = (
   pattern: boolean[],
   color: string,
   yOffset: number,
-  params: DrawParams
+  params: DrawParams,
+  opacity: number = 1
 ): void => {
   const { width, height, secondsPerStep, loopDuration, normalizedTime } = params;
 
+  ctx.globalAlpha = opacity;
   ctx.fillStyle = color;
   pattern.forEach((active, i) => {
     if (!active) return;
@@ -101,6 +105,7 @@ const drawTargetNotes = (
       ctx.fill();
     }
   });
+  ctx.globalAlpha = 1;
 };
 
 /**
@@ -183,8 +188,10 @@ const Visualizer: React.FC<VisualizerProps> = ({
   leftHand,
   rightHand,
   totalSteps,
+  stepsPerBeat,
   bpm,
-  userHits
+  userHits,
+  trainingMode
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>(0);
@@ -193,15 +200,19 @@ const Visualizer: React.FC<VisualizerProps> = ({
   const leftHandRef = useRef(leftHand);
   const rightHandRef = useRef(rightHand);
   const totalStepsRef = useRef(totalSteps);
+  const stepsPerBeatRef = useRef(stepsPerBeat);
   const bpmRef = useRef(bpm);
   const userHitsRef = useRef(userHits);
+  const trainingModeRef = useRef(trainingMode);
   
   // Update refs when props change
   useEffect(() => { leftHandRef.current = leftHand; }, [leftHand]);
   useEffect(() => { rightHandRef.current = rightHand; }, [rightHand]);
   useEffect(() => { totalStepsRef.current = totalSteps; }, [totalSteps]);
+  useEffect(() => { stepsPerBeatRef.current = stepsPerBeat; }, [stepsPerBeat]);
   useEffect(() => { bpmRef.current = bpm; }, [bpm]);
   useEffect(() => { userHitsRef.current = userHits; }, [userHits]);
+  useEffect(() => { trainingModeRef.current = trainingMode; }, [trainingMode]);
 
   useEffect(() => {
     const draw = (): void => {
@@ -211,8 +222,9 @@ const Visualizer: React.FC<VisualizerProps> = ({
       if (!ctx) return;
 
       const { width, height } = canvas;
-      // Each step is one beat, so secondsPerStep = secondsPerBeat
-      const secondsPerStep = 60 / bpmRef.current;
+      // Calculate step duration accounting for subdivisions
+      // secondsPerBeat = 60 / bpm, secondsPerStep = secondsPerBeat / stepsPerBeat
+      const secondsPerStep = 60 / bpmRef.current / stepsPerBeatRef.current;
       const loopDuration = totalStepsRef.current * secondsPerStep;
 
       const currentTime = Tone.getTransport().seconds;
@@ -230,11 +242,16 @@ const Visualizer: React.FC<VisualizerProps> = ({
       ctx.fillStyle = COLORS.canvasBackground;
       ctx.fillRect(0, 0, width, height);
 
+      // Determine opacity based on training mode
+      const mode = trainingModeRef.current;
+      const rightOpacity = mode === 'left' ? 0.3 : 1;
+      const leftOpacity = mode === 'right' ? 0.3 : 1;
+
       // Draw layers
       drawGrid(ctx, params, totalStepsRef.current);
       drawTrackBackgrounds(ctx, width, height);
-      drawTargetNotes(ctx, rightHandRef.current, COLORS.rightHand, 0, params);
-      drawTargetNotes(ctx, leftHandRef.current, COLORS.leftHand, height / 2, params);
+      drawTargetNotes(ctx, rightHandRef.current, COLORS.rightHand, 0, params, rightOpacity);
+      drawTargetNotes(ctx, leftHandRef.current, COLORS.leftHand, height / 2, params, leftOpacity);
       drawUserHits(ctx, userHitsRef.current, height);
       drawPlayhead(ctx, height);
 

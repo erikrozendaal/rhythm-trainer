@@ -1,5 +1,5 @@
-import type { RhythmState, AccuracyResult } from '../types';
-import { DEFAULT_BARS, DEFAULT_BEATS_PER_BAR } from './constants';
+import type { RhythmState, AccuracyResult, Subdivision } from '../types';
+import { DEFAULT_BARS, DEFAULT_BEATS_PER_BAR, DEFAULT_SUBDIVISION } from './constants';
 
 /**
  * Encodes rhythm state to a base64 string for URL sharing.
@@ -14,7 +14,8 @@ export const encodeRhythm = (state: RhythmState): string => {
     rh, 
     bpm: state.bpm, 
     bars: state.bars, 
-    beats: state.beatsPerBar 
+    beats: state.beatsPerBar,
+    subdiv: state.subdivision
   });
   return btoa(data);
 };
@@ -32,7 +33,8 @@ export const decodeRhythm = (hash: string): RhythmState | null => {
       rightHand: data.rh.split('').map((c: string) => c === '1'),
       bpm: data.bpm,
       bars: data.bars || DEFAULT_BARS,
-      beatsPerBar: data.beats || DEFAULT_BEATS_PER_BAR
+      beatsPerBar: data.beats || DEFAULT_BEATS_PER_BAR,
+      subdivision: (data.subdiv as Subdivision) || DEFAULT_SUBDIVISION
     };
   } catch {
     return null;

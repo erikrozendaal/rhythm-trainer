@@ -42,6 +42,42 @@ export const BEATS_MAX = 7;
 export const VOLUME_MIN = -40;
 export const VOLUME_MAX = 0;
 
+// Training mode
+export const DEFAULT_TRAINING_MODE = 'both' as const;
+
+// Keyboard input
+export const KEYBOARD_LEFT_KEY = 'f';
+export const KEYBOARD_RIGHT_KEY = 'j';
+export const KEYBOARD_LEFT_NOTE = 48; // C3 (left hand range)
+export const KEYBOARD_RIGHT_NOTE = 72; // C5 (right hand range)
+export const KEYBOARD_VELOCITY = 100;
+
+// Subdivision configuration
+import type { Subdivision } from '../types';
+
+export const DEFAULT_SUBDIVISION: Subdivision = 'quarter';
+
+/** Steps per beat for each subdivision type */
+export const SUBDIVISION_STEPS: Record<Subdivision, number> = {
+  quarter: 1,
+  eighth: 2,
+  sixteenth: 4,
+  triplet: 3,
+  swing: 2  // Same as eighth, but with swing timing
+};
+
+/** Display labels for subdivision selector */
+export const SUBDIVISION_LABELS: Record<Subdivision, string> = {
+  quarter: 'Quarter Notes',
+  eighth: 'Eighth Notes',
+  sixteenth: 'Sixteenth Notes',
+  triplet: 'Triplets',
+  swing: 'Swing Eighths'
+};
+
+/** Swing ratio - first note gets this fraction of the beat pair */
+export const SWING_RATIO = 0.67;
+
 // Visualizer colors
 export const COLORS = {
   // Track colors

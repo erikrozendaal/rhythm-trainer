@@ -1,9 +1,11 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import type { Hand, RhythmState } from '../types';
+import type { Hand, RhythmState, Subdivision } from '../types';
 import { 
   RANDOM_DENSITY, 
   DEFAULT_BARS, 
-  DEFAULT_BEATS_PER_BAR 
+  DEFAULT_BEATS_PER_BAR,
+  DEFAULT_SUBDIVISION,
+  SUBDIVISION_STEPS
 } from '../utils/constants';
 
 interface UseRhythmStateOptions {
@@ -16,13 +18,16 @@ interface UseRhythmStateReturn {
   rightHand: boolean[];
   bars: number;
   beatsPerBar: number;
+  subdivision: Subdivision;
   
   // Derived values
   totalSteps: number;
+  stepsPerBeat: number;
   
   // Setters
   setBars: (bars: number) => void;
   setBeatsPerBar: (beats: number) => void;
+  setSubdivision: (subdivision: Subdivision) => void;
   
   // Actions
   toggleStep: (hand: Hand, step: number) => void;
@@ -30,7 +35,7 @@ interface UseRhythmStateReturn {
   clearRhythm: (hand: Hand) => void;
   
   // For URL sync
-  getState: () => Pick<RhythmState, 'leftHand' | 'rightHand' | 'bars' | 'beatsPerBar'>;
+  getState: () => Pick<RhythmState, 'leftHand' | 'rightHand' | 'bars' | 'beatsPerBar' | 'subdivision'>;
 }
 
 /**
@@ -52,21 +57,27 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
   
   const [bars, setBarsState] = useState(initialState?.bars ?? DEFAULT_BARS);
   const [beatsPerBar, setBeatsPerBarState] = useState(initialState?.beatsPerBar ?? DEFAULT_BEATS_PER_BAR);
+  const [subdivision, setSubdivisionState] = useState<Subdivision>(initialState?.subdivision ?? DEFAULT_SUBDIVISION);
   
   // Refs to read current values synchronously without nesting state callbacks
   const barsRef = useRef(bars);
   const beatsPerBarRef = useRef(beatsPerBar);
+  const subdivisionRef = useRef(subdivision);
   
   // Keep refs in sync with state
   useEffect(() => { barsRef.current = bars; }, [bars]);
   useEffect(() => { beatsPerBarRef.current = beatsPerBar; }, [beatsPerBar]);
+  useEffect(() => { subdivisionRef.current = subdivision; }, [subdivision]);
   
-  const totalSteps = useMemo(() => bars * beatsPerBar, [bars, beatsPerBar]);
+  const stepsPerBeat = useMemo(() => SUBDIVISION_STEPS[subdivision], [subdivision]);
+  const totalSteps = useMemo(() => bars * beatsPerBar * stepsPerBeat, [bars, beatsPerBar, stepsPerBeat]);
   
   // Calculate initial pattern size
   const initialBars = initialState?.bars ?? DEFAULT_BARS;
   const initialBeats = initialState?.beatsPerBar ?? DEFAULT_BEATS_PER_BAR;
-  const initialTotalSteps = initialBars * initialBeats;
+  const initialSubdiv = initialState?.subdivision ?? DEFAULT_SUBDIVISION;
+  const initialStepsPerBeat = SUBDIVISION_STEPS[initialSubdiv];
+  const initialTotalSteps = initialBars * initialBeats * initialStepsPerBeat;
   
   const [leftHand, setLeftHand] = useState<boolean[]>(
     initialState?.leftHand ?? new Array(initialTotalSteps).fill(false)
@@ -83,8 +94,9 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
     
     setBarsState(newBars);
     
-    // Resize patterns using ref to get current beatsPerBar
-    const newTotalSteps = newBars * beatsPerBarRef.current;
+    // Resize patterns using refs to get current values
+    const currentStepsPerBeat = SUBDIVISION_STEPS[subdivisionRef.current];
+    const newTotalSteps = newBars * beatsPerBarRef.current * currentStepsPerBeat;
     setLeftHand(prev => resizePattern(prev, newTotalSteps));
     setRightHand(prev => resizePattern(prev, newTotalSteps));
   }, []);
@@ -97,8 +109,24 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
     
     setBeatsPerBarState(newBeats);
     
-    // Resize patterns using ref to get current bars
-    const newTotalSteps = barsRef.current * newBeats;
+    // Resize patterns using refs to get current values
+    const currentStepsPerBeat = SUBDIVISION_STEPS[subdivisionRef.current];
+    const newTotalSteps = barsRef.current * newBeats * currentStepsPerBeat;
+    setLeftHand(prev => resizePattern(prev, newTotalSteps));
+    setRightHand(prev => resizePattern(prev, newTotalSteps));
+  }, []);
+
+  /**
+   * Sets subdivision and resizes patterns accordingly.
+   */
+  const setSubdivision = useCallback((newSubdiv: Subdivision): void => {
+    if (newSubdiv === subdivisionRef.current) return;
+    
+    setSubdivisionState(newSubdiv);
+    
+    // Resize patterns using refs to get current values
+    const newStepsPerBeat = SUBDIVISION_STEPS[newSubdiv];
+    const newTotalSteps = barsRef.current * beatsPerBarRef.current * newStepsPerBeat;
     setLeftHand(prev => resizePattern(prev, newTotalSteps));
     setRightHand(prev => resizePattern(prev, newTotalSteps));
   }, []);
@@ -126,17 +154,21 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
     leftHand,
     rightHand,
     bars,
-    beatsPerBar
-  }), [leftHand, rightHand, bars, beatsPerBar]);
+    beatsPerBar,
+    subdivision
+  }), [leftHand, rightHand, bars, beatsPerBar, subdivision]);
 
   return {
     leftHand,
     rightHand,
     bars,
     beatsPerBar,
+    subdivision,
     totalSteps,
+    stepsPerBeat,
     setBars,
     setBeatsPerBar,
+    setSubdivision,
     toggleStep,
     randomizeRhythm,
     clearRhythm,

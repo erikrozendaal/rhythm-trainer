@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Dices, Trash2 } from 'lucide-react';
-import type { Hand } from '../types';
+import type { Hand, TrainingMode } from '../types';
 
 interface SequencerGridProps {
   leftHand: boolean[];
@@ -8,9 +8,11 @@ interface SequencerGridProps {
   currentStep: number;
   bars: number;
   beatsPerBar: number;
+  stepsPerBeat: number;
   onToggle: (hand: Hand, step: number) => void;
   onRandomize: (hand: Hand) => void;
   onClear: (hand: Hand) => void;
+  trainingMode: TrainingMode;
 }
 
 /**
@@ -22,10 +24,12 @@ const SequencerGrid: React.FC<SequencerGridProps> = ({
   rightHand, 
   currentStep, 
   bars,
-  beatsPerBar, 
+  beatsPerBar,
+  stepsPerBeat,
   onToggle, 
   onRandomize, 
-  onClear 
+  onClear,
+  trainingMode
 }) => {
   const renderTrack = (hand: Hand, pattern: boolean[]): React.ReactNode => {
     const isRight = hand === 'right';
@@ -35,8 +39,11 @@ const SequencerGrid: React.FC<SequencerGridProps> = ({
       : 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]';
     const labelColor = isRight ? 'text-blue-400' : 'text-emerald-400';
     
+    // Check if this hand is disabled based on training mode
+    const isDisabled = trainingMode !== 'both' && trainingMode !== hand;
+    
     return (
-      <div className="flex items-center gap-4">
+      <div className={`flex items-center gap-4 ${isDisabled ? 'opacity-50 pointer-events-none' : ''}`}>
         <div className="w-24 shrink-0 flex flex-col items-end gap-1">
           <div className={`text-right font-bold ${labelColor} leading-tight text-sm`}>{label}</div>
           <div className="flex gap-1">
@@ -59,20 +66,35 @@ const SequencerGrid: React.FC<SequencerGridProps> = ({
         
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {Array.from({ length: bars }).map((_, barIdx) => (
-            <div key={`${hand}-bar-${barIdx}`} className="flex gap-1 p-1 bg-slate-900/20 rounded-xl border border-slate-700/50">
-              {Array.from({ length: beatsPerBar }).map((_, beatOffset) => {
-                const stepIdx = barIdx * beatsPerBar + beatOffset;
-                const active = pattern[stepIdx];
-                const isCurrent = currentStep === stepIdx;
+            <div key={`${hand}-bar-${barIdx}`} className="flex gap-1.5 p-1.5 bg-slate-900/20 rounded-xl border border-slate-700/50">
+              {Array.from({ length: beatsPerBar }).map((_, beatIdx) => {
+                // Calculate the base step index for this beat
+                const beatBaseStep = (barIdx * beatsPerBar + beatIdx) * stepsPerBeat;
                 
                 return (
-                  <button
-                    key={`${hand}-${stepIdx}`}
-                    onClick={() => onToggle(hand, stepIdx)}
-                    className={`w-7 h-10 rounded transition-all ${
-                      active ? activeClass : 'bg-slate-700 hover:bg-slate-600'
-                    } ${isCurrent ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-800 scale-105 z-10' : 'border border-transparent'}`}
-                  />
+                  <div 
+                    key={`${hand}-bar-${barIdx}-beat-${beatIdx}`} 
+                    className="flex gap-0.5 bg-slate-800/50 rounded-lg p-0.5"
+                  >
+                    {Array.from({ length: stepsPerBeat }).map((_, subdivIdx) => {
+                      const stepIdx = beatBaseStep + subdivIdx;
+                      const active = pattern[stepIdx];
+                      const isCurrent = currentStep === stepIdx;
+                      // Make first subdivision of each beat slightly wider for visual hierarchy
+                      const isDownbeat = subdivIdx === 0;
+                      const width = stepsPerBeat === 1 ? 'w-7' : (isDownbeat ? 'w-5' : 'w-4');
+                      
+                      return (
+                        <button
+                          key={`${hand}-${stepIdx}`}
+                          onClick={() => onToggle(hand, stepIdx)}
+                          className={`${width} h-10 rounded transition-all ${
+                            active ? activeClass : 'bg-slate-700 hover:bg-slate-600'
+                          } ${isCurrent ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-800 scale-105 z-10' : 'border border-transparent'}`}
+                        />
+                      );
+                    })}
+                  </div>
                 );
               })}
             </div>

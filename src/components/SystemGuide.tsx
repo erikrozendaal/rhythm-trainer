@@ -33,6 +33,17 @@ const SystemGuide: React.FC = () => {
         
         <li className="flex gap-4">
           <div className="bg-slate-700/50 text-slate-300 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 font-black text-[10px] border border-slate-600">
+            F/J
+          </div>
+          <p className="leading-relaxed">
+            <span className="text-white font-mono">F</span> = left hand,{' '}
+            <span className="text-white font-mono">J</span> = right hand.
+            Use keyboard keys when no MIDI controller is available.
+          </p>
+        </li>
+        
+        <li className="flex gap-4">
+          <div className="bg-slate-700/50 text-slate-300 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 font-black text-[10px] border border-slate-600">
             !
           </div>
           <p className="leading-relaxed italic">

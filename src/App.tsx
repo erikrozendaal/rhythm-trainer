@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as Tone from 'tone';
 
 // Hooks
 import { useMidi } from './hooks/useMidi';
+import { useKeyboard } from './hooks/useKeyboard';
 import { useAudio } from './hooks/useAudio';
 import { useRhythmState } from './hooks/useRhythmState';
 import { useScore } from './hooks/useScore';
@@ -13,6 +14,7 @@ import Header from './components/Header';
 import AccuracyDisplay from './components/AccuracyDisplay';
 import TransportControls from './components/TransportControls';
 import MidiSelector from './components/MidiSelector';
+import TrainingModeSelector from './components/TrainingModeSelector';
 import AudioMixer from './components/AudioMixer';
 import SystemGuide from './components/SystemGuide';
 import InfoModal from './components/InfoModal';
@@ -21,10 +23,10 @@ import Visualizer from './components/Visualizer';
 
 // Utilities
 import { calculateAccuracy } from './utils/rhythmUtils';
-import { MAX_USER_HITS_SHOWN, HIT_WINDOW_MS } from './utils/constants';
+import { MAX_USER_HITS_SHOWN, HIT_WINDOW_MS, DEFAULT_TRAINING_MODE } from './utils/constants';
 
 // Types
-import type { MidiEvent, UserHit, RhythmState } from './types';
+import type { MidiEvent, UserHit, RhythmState, TrainingMode } from './types';
 
 function App() {
   // --- URL Sync ---
@@ -37,9 +39,12 @@ function App() {
     rightHand,
     bars,
     beatsPerBar,
+    subdivision,
     totalSteps,
+    stepsPerBeat,
     setBars,
     setBeatsPerBar,
+    setSubdivision,
     toggleStep,
     randomizeRhythm,
     clearRhythm
@@ -68,10 +73,17 @@ function App() {
   const [currentStep, setCurrentStep] = useState(0);
   const [userHits, setUserHits] = useState<UserHit[]>([]);
   const [showInfo, setShowInfo] = useState(false);
+  const [trainingMode, setTrainingMode] = useState<TrainingMode>(DEFAULT_TRAINING_MODE);
+
+  // --- Missed Note Tracking ---
+  // Track which steps have been hit in the current loop (keyed by "hand:step")
+  const hitStepsRef = useRef<Set<string>>(new Set());
+  const prevStepRef = useRef<number>(0);
 
   // --- Derived ---
-  // stepDuration = duration of one beat in seconds (60 seconds / bpm)
-  const stepDuration = useMemo(() => 60 / bpm, [bpm]);
+  // stepDuration = duration of one step in seconds (accounting for subdivisions)
+  // secondsPerBeat = 60 / bpm, stepDuration = secondsPerBeat / stepsPerBeat
+  const stepDuration = useMemo(() => 60 / bpm / stepsPerBeat, [bpm, stepsPerBeat]);
   const loopDuration = useMemo(() => totalSteps * stepDuration, [totalSteps, stepDuration]);
 
   // --- Load initial BPM from URL ---
@@ -83,9 +95,15 @@ function App() {
 
   // --- MIDI Note Handler ---
   const handleNoteOn = useCallback((event: MidiEvent): void => {
+    // Always play feedback sound regardless of training mode
     playFeedback(event.note, event.velocity);
 
     if (Tone.getTransport().state !== 'started') return;
+
+    // Skip scoring if hand doesn't match training mode
+    if (trainingMode !== 'both' && event.hand !== trainingMode) {
+      return;
+    }
 
     const { closestStep, offsetMs } = calculateAccuracy(
       Tone.getTransport().seconds,
@@ -109,15 +127,21 @@ function App() {
       const accuracy = Math.max(0, 1 - absOffset / HIT_WINDOW_MS);
       hit.accuracy = accuracy;
       
+      // Mark this step as hit for this hand
+      hitStepsRef.current.add(`${event.hand}:${closestStep}`);
+      
       setUserHits(prev => [...prev.slice(-(MAX_USER_HITS_SHOWN - 1)), hit]);
       recordHit(accuracy);
     } else {
       setUserHits(prev => [...prev.slice(-(MAX_USER_HITS_SHOWN - 1)), hit]);
       recordMiss();
     }
-  }, [rightHand, leftHand, playFeedback, loopDuration, stepDuration, totalSteps, recordHit, recordMiss]);
+  }, [rightHand, leftHand, playFeedback, loopDuration, stepDuration, totalSteps, recordHit, recordMiss, trainingMode]);
 
   const { inputs, selectedInput, setSelectedInput } = useMidi(handleNoteOn);
+
+  // --- Keyboard Input ---
+  useKeyboard(handleNoteOn);
 
   // --- Transport Sync ---
   useEffect(() => {
@@ -134,6 +158,41 @@ function App() {
     };
   }, [scheduleMetronome, bars, beatsPerBar, totalSteps, stepDuration]);
 
+  // --- Missed Note Detection ---
+  // When current step changes, check if the previous step had active notes that weren't hit
+  useEffect(() => {
+    const prevStep = prevStepRef.current;
+    
+    // Only process if step actually changed and transport is playing
+    if (prevStep === currentStep || !isPlaying) {
+      prevStepRef.current = currentStep;
+      return;
+    }
+
+    // Detect loop wrap-around (reset hit tracking for new loop)
+    if (currentStep < prevStep) {
+      hitStepsRef.current.clear();
+    }
+
+    // Check if previous step had active notes that weren't hit
+    // Only check hands that are active in training mode
+    const checkHands: Array<'left' | 'right'> = 
+      trainingMode === 'both' ? ['left', 'right'] : [trainingMode];
+
+    for (const hand of checkHands) {
+      const pattern = hand === 'right' ? rightHand : leftHand;
+      const wasActive = pattern[prevStep];
+      const wasHit = hitStepsRef.current.has(`${hand}:${prevStep}`);
+      
+      if (wasActive && !wasHit) {
+        // This note was missed - user didn't play it in time
+        recordMiss();
+      }
+    }
+
+    prevStepRef.current = currentStep;
+  }, [currentStep, isPlaying, trainingMode, leftHand, rightHand, recordMiss]);
+
   // --- Handlers ---
   const handleShare = useCallback((): void => {
     const state: RhythmState = {
@@ -141,11 +200,12 @@ function App() {
       rightHand,
       bpm,
       bars,
-      beatsPerBar
+      beatsPerBar,
+      subdivision
     };
     shareUrl(state);
     alert('URL copied to clipboard!');
-  }, [leftHand, rightHand, bpm, bars, beatsPerBar, shareUrl]);
+  }, [leftHand, rightHand, bpm, bars, beatsPerBar, subdivision, shareUrl]);
 
   const handleShowInfo = useCallback((): void => {
     setShowInfo(true);
@@ -174,6 +234,8 @@ function App() {
             onBarsChange={setBars}
             beatsPerBar={beatsPerBar}
             onBeatsChange={setBeatsPerBar}
+            subdivision={subdivision}
+            onSubdivisionChange={setSubdivision}
           />
 
           <MidiSelector
@@ -183,25 +245,35 @@ function App() {
           />
         </div>
 
+        {/* Training Mode */}
+        <TrainingModeSelector
+          mode={trainingMode}
+          onModeChange={setTrainingMode}
+        />
+
         {/* Visualizer */}
         <Visualizer
           leftHand={leftHand}
           rightHand={rightHand}
           totalSteps={totalSteps}
+          stepsPerBeat={stepsPerBeat}
           bpm={bpm}
           userHits={userHits}
+          trainingMode={trainingMode}
         />
 
         {/* Sequencer */}
         <SequencerGrid
           bars={bars}
           beatsPerBar={beatsPerBar}
+          stepsPerBeat={stepsPerBeat}
           leftHand={leftHand}
           rightHand={rightHand}
           currentStep={currentStep}
           onToggle={toggleStep}
           onRandomize={randomizeRhythm}
           onClear={clearRhythm}
+          trainingMode={trainingMode}
         />
 
         {/* Mixer & Help */}
