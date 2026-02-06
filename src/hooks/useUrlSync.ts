@@ -9,6 +9,8 @@ interface UseUrlSyncOptions {
 interface UseUrlSyncReturn {
   /** Encodes current state to URL and copies to clipboard */
   shareUrl: (state: RhythmState) => void;
+  /** Updates the URL hash without copying to clipboard */
+  updateUrl: (state: RhythmState) => void;
   /** Reads and decodes initial state from URL hash */
   getInitialState: () => RhythmState | null;
 }
@@ -31,13 +33,21 @@ export const useUrlSync = (options: UseUrlSyncOptions = {}): UseUrlSyncReturn =>
   }, [onLoad]);
 
   /**
+   * Updates the URL hash with the encoded rhythm state (without copying to clipboard).
+   */
+  const updateUrl = useCallback((state: RhythmState): void => {
+    const hash = encodeRhythm(state);
+    // Use replaceState to update URL without adding to browser history
+    window.history.replaceState(null, '', `#${hash}`);
+  }, []);
+
+  /**
    * Encodes rhythm state to URL hash and copies full URL to clipboard.
    */
   const shareUrl = useCallback((state: RhythmState): void => {
-    const hash = encodeRhythm(state);
-    window.location.hash = hash;
+    updateUrl(state);
     navigator.clipboard.writeText(window.location.href);
-  }, []);
+  }, [updateUrl]);
 
   /**
    * Attempts to decode rhythm state from current URL hash.
@@ -50,6 +60,7 @@ export const useUrlSync = (options: UseUrlSyncOptions = {}): UseUrlSyncReturn =>
 
   return {
     shareUrl,
+    updateUrl,
     getInitialState
   };
 };

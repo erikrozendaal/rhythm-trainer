@@ -30,7 +30,7 @@ import type { MidiEvent, UserHit, RhythmState, TrainingMode } from './types';
 
 function App() {
   // --- URL Sync ---
-  const { getInitialState, shareUrl } = useUrlSync();
+  const { getInitialState, shareUrl, updateUrl } = useUrlSync();
   const initialState = useMemo(() => getInitialState(), [getInitialState]);
 
   // --- Rhythm State ---
@@ -92,6 +92,18 @@ function App() {
       setBpm(initialState.bpm);
     }
   }, [initialState, setBpm]);
+
+  // --- Sync URL when configuration changes ---
+  useEffect(() => {
+    updateUrl({
+      leftHand,
+      rightHand,
+      bpm,
+      bars,
+      beatsPerBar,
+      subdivision
+    });
+  }, [leftHand, rightHand, bpm, bars, beatsPerBar, subdivision, updateUrl]);
 
   // --- MIDI Note Handler ---
   const handleNoteOn = useCallback((event: MidiEvent): void => {
