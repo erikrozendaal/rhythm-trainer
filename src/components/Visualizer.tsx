@@ -20,6 +20,7 @@ interface VisualizerProps {
   bpm: number;
   userHits: UserHit[];
   trainingMode: TrainingMode;
+  countInRemaining: number | null;
 }
 
 interface DrawParams {
@@ -181,6 +182,32 @@ const drawPlayhead = (
 };
 
 /**
+ * Draws the count-in overlay with countdown number.
+ */
+const drawCountInOverlay = (
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  countInRemaining: number
+): void => {
+  // Semi-transparent dark overlay
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(0, 0, width, height);
+
+  // Large countdown number
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 120px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(countInRemaining.toString(), width / 2, height / 2);
+
+  // "Count-in" label
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.font = 'bold 14px Inter, system-ui, sans-serif';
+  ctx.fillText('COUNT-IN', width / 2, height / 2 + 70);
+};
+
+/**
  * Real-time scrolling visualizer for rhythm practice.
  * Displays target notes and user hit accuracy.
  */
@@ -191,7 +218,8 @@ const Visualizer: React.FC<VisualizerProps> = ({
   stepsPerBeat,
   bpm,
   userHits,
-  trainingMode
+  trainingMode,
+  countInRemaining
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>(0);
@@ -204,6 +232,7 @@ const Visualizer: React.FC<VisualizerProps> = ({
   const bpmRef = useRef(bpm);
   const userHitsRef = useRef(userHits);
   const trainingModeRef = useRef(trainingMode);
+  const countInRemainingRef = useRef(countInRemaining);
   
   // Update refs when props change
   useEffect(() => { leftHandRef.current = leftHand; }, [leftHand]);
@@ -213,6 +242,7 @@ const Visualizer: React.FC<VisualizerProps> = ({
   useEffect(() => { bpmRef.current = bpm; }, [bpm]);
   useEffect(() => { userHitsRef.current = userHits; }, [userHits]);
   useEffect(() => { trainingModeRef.current = trainingMode; }, [trainingMode]);
+  useEffect(() => { countInRemainingRef.current = countInRemaining; }, [countInRemaining]);
 
   useEffect(() => {
     const draw = (): void => {
@@ -242,18 +272,30 @@ const Visualizer: React.FC<VisualizerProps> = ({
       ctx.fillStyle = COLORS.canvasBackground;
       ctx.fillRect(0, 0, width, height);
 
-      // Determine opacity based on training mode
-      const mode = trainingModeRef.current;
-      const rightOpacity = mode === 'left' ? 0.3 : 1;
-      const leftOpacity = mode === 'right' ? 0.3 : 1;
+      const isCountingIn = countInRemainingRef.current !== null && countInRemainingRef.current > 0;
 
       // Draw layers
       drawGrid(ctx, params, totalStepsRef.current);
       drawTrackBackgrounds(ctx, width, height);
-      drawTargetNotes(ctx, rightHandRef.current, COLORS.rightHand, 0, params, rightOpacity);
-      drawTargetNotes(ctx, leftHandRef.current, COLORS.leftHand, height / 2, params, leftOpacity);
-      drawUserHits(ctx, userHitsRef.current, height);
+      
+      // Only draw pattern notes when not counting in
+      if (!isCountingIn) {
+        // Determine opacity based on training mode
+        const mode = trainingModeRef.current;
+        const rightOpacity = mode === 'left' ? 0.3 : 1;
+        const leftOpacity = mode === 'right' ? 0.3 : 1;
+
+        drawTargetNotes(ctx, rightHandRef.current, COLORS.rightHand, 0, params, rightOpacity);
+        drawTargetNotes(ctx, leftHandRef.current, COLORS.leftHand, height / 2, params, leftOpacity);
+        drawUserHits(ctx, userHitsRef.current, height);
+      }
+      
       drawPlayhead(ctx, height);
+
+      // Draw count-in overlay on top of everything
+      if (isCountingIn) {
+        drawCountInOverlay(ctx, width, height, countInRemainingRef.current!);
+      }
 
       requestRef.current = requestAnimationFrame(draw);
     };

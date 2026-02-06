@@ -45,6 +45,11 @@ export const VOLUME_MAX = 0;
 // Training mode
 export const DEFAULT_TRAINING_MODE = 'both' as const;
 
+// Count-in configuration
+export const DEFAULT_COUNT_IN_BARS = 2;
+export const COUNT_IN_BARS_MIN = 0;
+export const COUNT_IN_BARS_MAX = 4;
+
 // Keyboard input
 export const KEYBOARD_LEFT_KEY = 'f';
 export const KEYBOARD_RIGHT_KEY = 'j';

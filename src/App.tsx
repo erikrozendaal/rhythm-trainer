@@ -23,7 +23,7 @@ import Visualizer from './components/Visualizer';
 
 // Utilities
 import { calculateAccuracy } from './utils/rhythmUtils';
-import { MAX_USER_HITS_SHOWN, HIT_WINDOW_MS, DEFAULT_TRAINING_MODE } from './utils/constants';
+import { MAX_USER_HITS_SHOWN, HIT_WINDOW_MS, DEFAULT_TRAINING_MODE, DEFAULT_COUNT_IN_BARS } from './utils/constants';
 
 // Types
 import type { MidiEvent, UserHit, RhythmState, TrainingMode } from './types';
@@ -67,18 +67,21 @@ function App() {
   } = useAudio();
 
   // --- Scoring ---
-  const { score, recordHit, recordMiss } = useScore();
+  const { score, recordHit, recordMiss, resetScore } = useScore();
 
   // --- UI State ---
   const [currentStep, setCurrentStep] = useState(0);
   const [userHits, setUserHits] = useState<UserHit[]>([]);
   const [showInfo, setShowInfo] = useState(false);
   const [trainingMode, setTrainingMode] = useState<TrainingMode>(DEFAULT_TRAINING_MODE);
+  const [countInBars, setCountInBars] = useState(DEFAULT_COUNT_IN_BARS);
+  const [countInRemaining, setCountInRemaining] = useState<number | null>(null);
 
   // --- Missed Note Tracking ---
   // Track which steps have been hit in the current loop (keyed by "hand:step")
   const hitStepsRef = useRef<Set<string>>(new Set());
   const prevStepRef = useRef<number>(0);
+  const countInStartTimeRef = useRef<number>(0);
 
   // --- Derived ---
   // stepDuration = duration of one step in seconds (accounting for subdivisions)
@@ -105,12 +108,67 @@ function App() {
     });
   }, [leftHand, rightHand, bpm, bars, beatsPerBar, subdivision, updateUrl]);
 
+  // --- Wrapped transport toggle with reset ---
+  const handleToggleTransport = useCallback(async () => {
+    // If starting playback, reset everything first
+    if (!isPlaying) {
+      resetScore();
+      hitStepsRef.current.clear();
+      setUserHits([]);
+      prevStepRef.current = 0;
+      
+      // Start count-in if configured
+      if (countInBars > 0) {
+        setCountInRemaining(countInBars);
+        // We'll set countInStartTimeRef after transport actually starts
+      } else {
+        setCountInRemaining(null);
+      }
+    } else {
+      // Clear count-in when stopping
+      setCountInRemaining(null);
+    }
+    
+    await toggleTransport();
+    
+    // Set count-in start time after transport has started
+    if (!isPlaying && countInBars > 0) {
+      countInStartTimeRef.current = Tone.getTransport().seconds;
+    }
+  }, [isPlaying, countInBars, resetScore, toggleTransport]);
+
+  // --- Track count-in progress ---
+  useEffect(() => {
+    if (!isPlaying || countInRemaining === null || countInRemaining <= 0) return;
+
+    const checkCountIn = setInterval(() => {
+      const elapsed = Tone.getTransport().seconds - countInStartTimeRef.current;
+      const barDuration = beatsPerBar * (60 / bpm);
+      const barsElapsed = Math.floor(elapsed / barDuration);
+      const remaining = countInBars - barsElapsed;
+      
+      if (remaining <= 0) {
+        setCountInRemaining(null);
+        // Reset transport position tracking for the actual pattern
+        prevStepRef.current = 0;
+        hitStepsRef.current.clear();
+      } else if (remaining !== countInRemaining) {
+        setCountInRemaining(remaining);
+      }
+    }, 50); // Check frequently for smooth updates
+
+    return () => clearInterval(checkCountIn);
+  }, [isPlaying, countInRemaining, countInBars, beatsPerBar, bpm]);
+
   // --- MIDI Note Handler ---
   const handleNoteOn = useCallback((event: MidiEvent): void => {
-    // Always play feedback sound regardless of training mode
+    // Always play feedback sound regardless of training mode or count-in
     playFeedback(event.note, event.velocity);
 
     if (Tone.getTransport().state !== 'started') return;
+
+    // Skip scoring during count-in
+    if (countInRemaining !== null) return;
 
     // Skip scoring if hand doesn't match training mode
     if (trainingMode !== 'both' && event.hand !== trainingMode) {
@@ -148,7 +206,7 @@ function App() {
       setUserHits(prev => [...prev.slice(-(MAX_USER_HITS_SHOWN - 1)), hit]);
       recordMiss();
     }
-  }, [rightHand, leftHand, playFeedback, loopDuration, stepDuration, totalSteps, recordHit, recordMiss, trainingMode]);
+  }, [rightHand, leftHand, playFeedback, loopDuration, stepDuration, totalSteps, recordHit, recordMiss, trainingMode, countInRemaining]);
 
   const { inputs, selectedInput, setSelectedInput } = useMidi(handleNoteOn);
 
@@ -181,6 +239,12 @@ function App() {
       return;
     }
 
+    // Skip during count-in
+    if (countInRemaining !== null) {
+      prevStepRef.current = currentStep;
+      return;
+    }
+
     // Detect loop wrap-around (reset hit tracking for new loop)
     if (currentStep < prevStep) {
       hitStepsRef.current.clear();
@@ -203,7 +267,7 @@ function App() {
     }
 
     prevStepRef.current = currentStep;
-  }, [currentStep, isPlaying, trainingMode, leftHand, rightHand, recordMiss]);
+  }, [currentStep, isPlaying, trainingMode, leftHand, rightHand, recordMiss, countInRemaining]);
 
   // --- Handlers ---
   const handleShare = useCallback((): void => {
@@ -239,7 +303,7 @@ function App() {
 
           <TransportControls
             isPlaying={isPlaying}
-            onToggle={toggleTransport}
+            onToggle={handleToggleTransport}
             bpm={bpm}
             onBpmChange={setBpm}
             bars={bars}
@@ -248,6 +312,8 @@ function App() {
             onBeatsChange={setBeatsPerBar}
             subdivision={subdivision}
             onSubdivisionChange={setSubdivision}
+            countInBars={countInBars}
+            onCountInBarsChange={setCountInBars}
           />
 
           <MidiSelector
@@ -272,6 +338,7 @@ function App() {
           bpm={bpm}
           userHits={userHits}
           trainingMode={trainingMode}
+          countInRemaining={countInRemaining}
         />
 
         {/* Sequencer */}

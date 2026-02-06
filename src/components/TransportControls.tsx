@@ -8,7 +8,9 @@ import {
   BARS_MAX,
   BEATS_MIN,
   BEATS_MAX,
-  SUBDIVISION_LABELS
+  SUBDIVISION_LABELS,
+  COUNT_IN_BARS_MIN,
+  COUNT_IN_BARS_MAX
 } from '../utils/constants';
 
 interface TransportControlsProps {
@@ -22,6 +24,8 @@ interface TransportControlsProps {
   onBeatsChange: (beats: number) => void;
   subdivision: Subdivision;
   onSubdivisionChange: (subdivision: Subdivision) => void;
+  countInBars: number;
+  onCountInBarsChange: (bars: number) => void;
 }
 
 /**
@@ -37,7 +41,9 @@ const TransportControls: React.FC<TransportControlsProps> = ({
   beatsPerBar,
   onBeatsChange,
   subdivision,
-  onSubdivisionChange
+  onSubdivisionChange,
+  countInBars,
+  onCountInBarsChange
 }) => {
   return (
     <div className="bg-slate-800/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-700 shadow-2xl col-span-1 md:col-span-2 flex flex-col items-center gap-6">
@@ -77,7 +83,7 @@ const TransportControls: React.FC<TransportControlsProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-6 w-full pt-6 border-t border-slate-700/50">
+      <div className="grid grid-cols-4 gap-4 w-full pt-6 border-t border-slate-700/50">
         <div className="space-y-3">
           <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-500">
             <span>Bars</span>
@@ -104,6 +110,20 @@ const TransportControls: React.FC<TransportControlsProps> = ({
             value={beatsPerBar}
             onChange={(e) => onBeatsChange(parseInt(e.target.value))}
             className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+          />
+        </div>
+        <div className="space-y-3">
+          <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-500">
+            <span>Count-in</span>
+            <span className="text-amber-400">{countInBars}</span>
+          </div>
+          <input
+            type="range"
+            min={COUNT_IN_BARS_MIN}
+            max={COUNT_IN_BARS_MAX}
+            value={countInBars}
+            onChange={(e) => onCountInBarsChange(parseInt(e.target.value))}
+            className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
           />
         </div>
         <div className="space-y-3">
