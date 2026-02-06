@@ -33,6 +33,13 @@ interface UseRhythmStateReturn {
   toggleStep: (hand: Hand, step: number) => void;
   randomizeRhythm: (hand: Hand) => void;
   clearRhythm: (hand: Hand) => void;
+  importPattern: (data: {
+    leftHand: boolean[];
+    rightHand: boolean[];
+    bars: number;
+    beatsPerBar: number;
+    subdivision: Subdivision;
+  }) => void;
   
   // For URL sync
   getState: () => Pick<RhythmState, 'leftHand' | 'rightHand' | 'bars' | 'beatsPerBar' | 'subdivision'>;
@@ -150,6 +157,29 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
     setter(prev => prev.map(() => false));
   }, []);
 
+  /**
+   * Imports a complete pattern, replacing all current settings.
+   * Used for MIDI file import.
+   */
+  const importPattern = useCallback((data: {
+    leftHand: boolean[];
+    rightHand: boolean[];
+    bars: number;
+    beatsPerBar: number;
+    subdivision: Subdivision;
+  }): void => {
+    setBarsState(data.bars);
+    setBeatsPerBarState(data.beatsPerBar);
+    setSubdivisionState(data.subdivision);
+    setLeftHand(data.leftHand);
+    setRightHand(data.rightHand);
+    
+    // Update refs immediately for consistency
+    barsRef.current = data.bars;
+    beatsPerBarRef.current = data.beatsPerBar;
+    subdivisionRef.current = data.subdivision;
+  }, []);
+
   const getState = useCallback(() => ({
     leftHand,
     rightHand,
@@ -172,6 +202,7 @@ export const useRhythmState = (options: UseRhythmStateOptions = {}): UseRhythmSt
     toggleStep,
     randomizeRhythm,
     clearRhythm,
+    importPattern,
     getState
   };
 };

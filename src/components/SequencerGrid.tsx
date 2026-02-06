@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { Dices, Trash2 } from 'lucide-react';
+import { memo, useRef } from 'react';
+import { Dices, Trash2, Upload } from 'lucide-react';
 import type { Hand, TrainingMode } from '../types';
 
 interface SequencerGridProps {
@@ -12,6 +12,7 @@ interface SequencerGridProps {
   onToggle: (hand: Hand, step: number) => void;
   onRandomize: (hand: Hand) => void;
   onClear: (hand: Hand) => void;
+  onImportMidi: (file: File) => void;
   trainingMode: TrainingMode;
 }
 
@@ -29,8 +30,19 @@ const SequencerGrid: React.FC<SequencerGridProps> = ({
   onToggle, 
   onRandomize, 
   onClear,
+  onImportMidi,
   trainingMode
 }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onImportMidi(file);
+    }
+    // Reset input so the same file can be re-uploaded
+    e.target.value = '';
+  };
   const renderTrack = (hand: Hand, pattern: boolean[]): React.ReactNode => {
     const isRight = hand === 'right';
     const label = isRight ? 'Right Hand' : 'Left Hand';
@@ -105,9 +117,34 @@ const SequencerGrid: React.FC<SequencerGridProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6 p-6 bg-slate-800 rounded-xl shadow-2xl border border-slate-700">
-      {renderTrack('right', rightHand)}
-      {renderTrack('left', leftHand)}
+    <div className="flex flex-col gap-4 p-6 bg-slate-800 rounded-xl shadow-2xl border border-slate-700">
+      {/* Header with Import MIDI button */}
+      <div className="flex justify-between items-center">
+        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Pattern</h3>
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".mid,.midi"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors text-slate-300 text-xs font-medium"
+            title="Import rhythm from MIDI file"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Import MIDI
+          </button>
+        </div>
+      </div>
+      
+      {/* Tracks */}
+      <div className="flex flex-col gap-6">
+        {renderTrack('right', rightHand)}
+        {renderTrack('left', leftHand)}
+      </div>
     </div>
   );
 };

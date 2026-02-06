@@ -23,6 +23,7 @@ import Visualizer from './components/Visualizer';
 
 // Utilities
 import { calculateAccuracy } from './utils/rhythmUtils';
+import { parseMidiFile } from './utils/midiFileUtils';
 import { MAX_USER_HITS_SHOWN, HIT_WINDOW_MS, DEFAULT_TRAINING_MODE, DEFAULT_COUNT_IN_BARS } from './utils/constants';
 
 // Types
@@ -47,7 +48,8 @@ function App() {
     setSubdivision,
     toggleStep,
     randomizeRhythm,
-    clearRhythm
+    clearRhythm,
+    importPattern
   } = useRhythmState({ initialState: initialState ?? undefined });
 
   // --- Audio ---
@@ -291,6 +293,27 @@ function App() {
     setShowInfo(false);
   }, []);
 
+  const handleImportMidi = useCallback(async (file: File): Promise<void> => {
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const result = parseMidiFile(arrayBuffer);
+      
+      // Update BPM
+      setBpm(result.bpm);
+      
+      // Import the pattern (this also sets bars, beatsPerBar, subdivision)
+      importPattern({
+        leftHand: result.leftHand,
+        rightHand: result.rightHand,
+        bars: result.bars,
+        beatsPerBar: result.beatsPerBar,
+        subdivision: result.subdivision
+      });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to import MIDI file.');
+    }
+  }, [setBpm, importPattern]);
+
   // --- Render ---
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8 font-sans selection:bg-emerald-500/30">
@@ -352,6 +375,7 @@ function App() {
           onToggle={toggleStep}
           onRandomize={randomizeRhythm}
           onClear={clearRhythm}
+          onImportMidi={handleImportMidi}
           trainingMode={trainingMode}
         />
 
